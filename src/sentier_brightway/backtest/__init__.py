@@ -12,13 +12,13 @@ import json
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Mapping
 
 import pandas as pd
 
 from . import compare as _compare  # the module; "compare" must stay the submodule name
 from .categories import CATEGORIES, Category, by_short
-from .compare import Aligned, align, summarise
+from .compare import NO_OWN_SPELLINGS, Aligned, align, summarise
 from .emit import (
     BACKTEST_DIR,
     BOXES_JSON,
@@ -97,6 +97,7 @@ def _counts(scores: "Scores", reference: BafuReference, aligned: Aligned) -> dic
         "unmatched": int((res == "unmatched").sum()),
         "unit_skipped": int((res == "unit_skipped").sum()),
         "location_aliases_applied": aligned.aliased_ref,
+        "own_location_spellings_joined": aligned.respelled_ours,
         "missing_methods": list(scores.missing_methods),
         "reference_blank_cells": reference.blank_cells,
     }
@@ -108,12 +109,15 @@ def run_backtest(
     out_dir: Path | str,
     categories: tuple[Category, ...] = CATEGORIES,
     check_n: int = 3,
+    own_spellings: Mapping[str, str] = NO_OWN_SPELLINGS,
 ) -> BacktestResult:
     """Score ``files_dir`` (a file-mode export) for ``categories``, spot-check ``check_n``
     processes against the plain bw2calc loop, compare with the BAFU table at ``xlsx`` and
     write ``emissions.csv``, ``vs_bafu.csv``, ``vs_bafu_meta.json``, ``outlier_reasons.json``,
     ``boxes.json``, ``worst/<short>.json``, ``backtest/*.parquet`` and ``run_report.json``
-    into ``out_dir`` (created only once the inputs are read)."""
+    into ``out_dir`` (created only once the inputs are read). ``own_spellings`` maps a
+    location the export spells another way than BAFU's table to the table's spelling, for
+    the join only (``compare.align``)."""
     from .scorer import check_against_loop, score_all  # bw2calc import stays lazy
 
     files_dir, out_dir = Path(files_dir), Path(out_dir)
@@ -126,7 +130,7 @@ def run_backtest(
     started = time.perf_counter()
     check_against_loop(files_dir, scores, categories, n=check_n)
     timings["check_s"] = round(time.perf_counter() - started, 3)
-    aligned = align(scores.frame, reference.frame, categories)
+    aligned = align(scores.frame, reference.frame, categories, own_spellings)
     compared = _compare.compare(aligned, categories)
     summary = summarise(compared, categories)
     out_dir.mkdir(parents=True, exist_ok=True)  # only once every input has been read

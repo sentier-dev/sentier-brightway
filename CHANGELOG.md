@@ -2,6 +2,15 @@
 
 ## 0.1.0 (unreleased)
 
+- Backtest: a patched copy of a release may spell a location another way than the release
+  does. sentier-bafu's import fix `location-codes` writes `EURwoCH` for BAFU's `Europe
+  without Switzerland`, whose own code is longer than the seven characters EcoSpold 1 allows.
+  `compare.align` and `run_backtest` take `own_spellings` (ours -> the release's, empty by
+  default), filled by the caller that knows the spelling; such a row is joined under the
+  release's spelling and keeps ours in what is written, and the run report counts them
+  (`own_location_spellings_joined`). Without it those datasets were left unmatched. Two of
+  our rows that share (name, location) once respelled stop the join with an error, as
+  duplicate codes do, instead of both taking the same reference row.
 - sentier-vocab term layer (sentier-vocab#34): elementary flows are read from
   `terms/<release>[-NN].parquet`, filtered on `type == "elementary-flow"`, with compartment,
   sub-compartment and CAS number taken from the JSON `attributes` column. `sources.toml` pins
